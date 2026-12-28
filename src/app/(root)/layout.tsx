@@ -10,10 +10,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const tHome = await getTranslations({ locale: DEFAULT_LOCALE, namespace: "home" });
   return {
     metadataBase: new URL(SITE_URL),
-    title: ENGLISH_APP_NAME,
+    title: `${ENGLISH_APP_NAME} · ${tHome("metaTitle")}`,
     description: tHome("metaDescription"),
     openGraph: openGraph(DEFAULT_LOCALE, ENGLISH_APP_NAME, { path: "", alt: ENGLISH_APP_NAME }),
-    alternates: { languages: pageAlternates(DEFAULT_LOCALE, "").languages },
+    // Its own canonical, not /en/'s: the hreflang alternates name "/" as x-default.
+    alternates: { canonical: "/", languages: pageAlternates(DEFAULT_LOCALE, "").languages },
   };
 }
 

@@ -4,7 +4,7 @@ import { loadMessages } from "@/i18n/messages";
 import { loadCultures, loadWars } from "@/lib/data/load";
 import { warOuter } from "@/lib/data/wars";
 import { formatYear } from "@/lib/years";
-import { datasetJsonLd, jsonLd, openGraph, pageAlternates, SITE_URL, websiteJsonLd } from "./seo";
+import { breadcrumbJsonLd, datasetJsonLd, jsonLd, openGraph, pageAlternates, SITE_URL, websiteJsonLd } from "./seo";
 
 describe("openGraph", () => {
   const image = { path: "" as const, alt: "Who Was When" };
@@ -38,6 +38,21 @@ describe("websiteJsonLd", () => {
   // zh pages call the site 同时代 (og:site_name); the site was called Meanwhile until October 2026.
   it("lists the Chinese name and the old name as alternates, so either finds the site", () => {
     expect(websiteJsonLd().alternateName).toEqual(["同时代", "Meanwhile"]);
+  });
+});
+
+describe("breadcrumbJsonLd", () => {
+  it("numbers the trail from the locale home and gives each page its full URL", () => {
+    const trail = breadcrumbJsonLd("es", [
+      { name: "Who Was When", path: "" },
+      { name: "Guerras", path: "wars" },
+      { name: "Guerras púnicas", path: "war/punic-wars" },
+    ]);
+    expect(trail.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Who Was When", item: `${SITE_URL}/es/` },
+      { "@type": "ListItem", position: 2, name: "Guerras", item: `${SITE_URL}/es/wars/` },
+      { "@type": "ListItem", position: 3, name: "Guerras púnicas", item: `${SITE_URL}/es/war/punic-wars/` },
+    ]);
   });
 });
 

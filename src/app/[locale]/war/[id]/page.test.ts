@@ -1,10 +1,17 @@
+import type { Messages, NamespaceKeys } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
+import type { Locale } from "@/i18n/locales";
 import { generateMetadata } from "./page";
 
-vi.mock("next-intl/server", () => ({
-  setRequestLocale: () => {},
-  getTranslations: async () => Object.assign((key: string) => key, { markup: (key: string) => key }),
-}));
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const { loadMessages } = await import("@/i18n/messages");
+  return {
+    setRequestLocale: () => {},
+    getTranslations: async ({ locale, namespace }: { locale: Locale; namespace: NamespaceKeys<Messages, string> }) =>
+      createTranslator({ locale, messages: await loadMessages(locale), namespace }),
+  };
+});
 // next-intl's navigation can't load outside Next; metadata never renders a Link.
 vi.mock("@/i18n/navigation", () => ({ Link: () => null }));
 
@@ -16,7 +23,7 @@ describe("war page metadata", () => {
       params: Promise.resolve({ locale: "en", id: "korean-war" }),
       searchParams: Promise.resolve({}),
     });
-    expect(meta.title).toEqual({ absolute: "Korean War (1950–1953\u00a0CE)" });
+    expect(meta.title).toEqual({ absolute: "Korean War (1950–1953\u00a0CE): timeline and outcome" });
     expect(meta.description).toMatch(/^Korean War, 1950–1953\u00a0CE\. An armistice/);
   });
 

@@ -14,7 +14,7 @@ export const dynamic = "force-static";
 export async function generateMetadata({ params }: PageProps<"/[locale]/wars">): Promise<Metadata> {
   const locale = await pageLocale(params);
   const t = await getTranslations({ locale, namespace: "wars" });
-  return { title: t("title"), description: t("metaDescription"), alternates: pageAlternates(locale, "wars") };
+  return { title: t("metaTitle"), description: t("metaDescription"), alternates: pageAlternates(locale, "wars") };
 }
 
 /** Countries with wars, a search over countries and wars, continent chips. */

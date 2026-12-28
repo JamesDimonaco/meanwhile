@@ -21,8 +21,8 @@ import { RegionDot } from "@/components/identity/region-dot";
 import { YearRangeText } from "@/components/settings/year-text";
 import { recordsHeld } from "@/lib/data/records";
 import { alsoAlive } from "@/lib/data/country";
-import { cultureDescription, cultureMetaTitle, cultureTitle } from "@/lib/data/culture-copy";
-import { openGraph, pageAlternates } from "@/lib/seo";
+import { cultureDescription, cultureMetaTitle, cultureTitle, withContemporaries } from "@/lib/data/culture-copy";
+import { breadcrumbJsonLd, jsonLd, openGraph, pageAlternates } from "@/lib/seo";
 import { warsForCulture } from "@/lib/data/wars";
 import { WarRow } from "@/components/wars/war-parts";
 
@@ -37,9 +37,11 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/c/[id]">
   const { id } = await params;
   const culture = loadCulture(id);
   const title = cultureTitle(culture, locale);
-  const description = cultureDescription(culture, locale);
   const appName = (await getTranslations({ locale, namespace: "common" }))("appName");
   const tCulture = await getTranslations({ locale, namespace: "culture" });
+  const description = withContemporaries(cultureDescription(culture, locale), culture, loadCultures(), locale, (names) =>
+    tCulture("metaSameTime", { names }),
+  );
   // Names the segment's opengraph-image itself, since Next's own URL for it
   // has no trailing slash.
   return {
@@ -83,6 +85,17 @@ export default async function CulturePage({ params }: PageProps<"/[locale]/c/[id
 
   return (
     <Page as="article">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLd(
+            breadcrumbJsonLd(locale, [
+              { name: tCommon("appName"), path: "" },
+              { name: localize(culture.name, locale), path: `c/${id}` },
+            ]),
+          ),
+        }}
+      />
       <header className="flex flex-col gap-3">
         <BackLink href="/">{tCommon("nav.home")}</BackLink>
         <p className="text-sm text-muted-foreground">{t("anchorLabel")}</p>

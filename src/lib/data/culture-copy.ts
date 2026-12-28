@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/locales";
 import { formatIsoDate, formatYear, formatYearRange } from "@/lib/years";
+import { alsoAlive } from "./country";
 import { localize } from "./localize";
 import { defaultPeriod, meanwhile } from "./queries";
 import type { Culture } from "./schema";
@@ -43,18 +44,21 @@ export function cultureTitle(culture: Culture, locale: Locale): string {
   return native && !name.includes(native) ? `${name}${bracket(native, locale)}` : name;
 }
 
-/**
- * A culture page's <title>: the caller's wording around name and dates (the
- * culture namespace's `metaTitle`) when it fits TITLE_BUDGET, otherwise just
- * "<Name> (<dates>)". The native name stays out: it costs length and isn't
- * what people search with.
- */
-export function cultureMetaTitle(culture: Culture, locale: Locale, wording: (name: string, years: string) => string): string {
-  const name = localize(culture.name, locale);
-  const period = defaultPeriod(culture);
-  const years = formatYearRange(period.latestStart, period.earliestEnd, locale);
+type TitleWording = (name: string, years: string) => string;
+
+/** The caller's wording around name and dates when it fits TITLE_BUDGET, otherwise just "<Name> (<dates>)". */
+function datedTitle(name: string, years: string, locale: Locale, wording: TitleWording): string {
   const long = wording(name, years);
   return [...long].length <= TITLE_BUDGET ? long : `${name}${bracket(years, locale)}`;
+}
+
+/**
+ * A culture page's <title>, worded by the culture namespace's `metaTitle`. The
+ * native name stays out: it costs length and isn't what people search with.
+ */
+export function cultureMetaTitle(culture: Culture, locale: Locale, wording: TitleWording): string {
+  const period = defaultPeriod(culture);
+  return datedTitle(localize(culture.name, locale), formatYearRange(period.latestStart, period.earliestEnd, locale), locale, wording);
 }
 
 /** "<name>, <dates>. " (zh "<name>，<dates>。"), opening a meta description. */
@@ -75,6 +79,51 @@ export function cultureDescription(culture: Culture, locale: Locale): string {
   return truncate(`${lead(cultureTitle(culture, locale), range, locale)}${sentence}`, META_DESCRIPTION_BUDGET);
 }
 
+/** `wording` around as many of the names, from the first, as fit the meta-description budget; null when not even one does. */
+function fitNames(names: readonly string[], wording: (shown: readonly string[]) => string): string | null {
+  for (let n = names.length; n > 0; n--) {
+    const text = wording(names.slice(0, n));
+    if (text.length <= META_DESCRIPTION_BUDGET) return text;
+  }
+  return null;
+}
+
+/**
+ * A culture's description with up to three others alive at the same time
+ * (`wording` is the culture namespace's `metaSameTime`), where there is room.
+ * Only certain overlaps: the page marks the others, a description can't.
+ */
+export function withContemporaries(
+  text: string,
+  culture: Culture,
+  cultures: readonly Culture[],
+  locale: Locale,
+  wording: (names: string) => string,
+): string {
+  const alive = new Set(alsoAlive(culture, cultures).map((c) => c.id));
+  const names = meanwhile(culture, cultures)
+    .filter((card) => alive.has(card.culture.id))
+    .slice(0, 3)
+    .map((card) => localize(card.culture.name, locale));
+  const list = new Intl.ListFormat(locale);
+  return fitNames(names, (shown) => `${text}${locale === "zh" ? "" : " "}${wording(list.format(shown))}`) ?? text;
+}
+
+/** The most names a country's description lists: more reads as a pile of keywords. */
+const MAX_LISTED = 5;
+
+/** A country page's description when it lists several items: `wording` around the first of their names, with "…" when some are left out. */
+export function countryDescription(names: readonly string[], locale: Locale, wording: (names: string) => string): string {
+  const [comma, stop] = locale === "zh" ? ["、", "。"] : [", ", "."];
+  const text = fitNames(names.slice(0, MAX_LISTED), (shown) => wording(`${shown.join(comma)}${shown.length < names.length ? "…" : stop}`));
+  return text ?? truncate(wording(names.join(comma)), META_DESCRIPTION_BUDGET);
+}
+
+/** A country page's description when it lists one item: how the item relates to the country, then the item's own description. */
+export function countryItemDescription(relation: string, item: string, locale: Locale): string {
+  return truncate(`${relation}${locale === "zh" ? "" : " "}${item}`, META_DESCRIPTION_BUDGET);
+}
+
 /**
  * A war's dates in plain text, as WarDates shows them: its likely span, or
  * for an ongoing war the wars namespace's `ongoing` message, which the caller
@@ -86,10 +135,10 @@ export function warYears(war: War, locale: Locale, ongoing: (start: string, date
   return ongoing(formatYear(start, locale), formatIsoDate(asOf, locale));
 }
 
-/** "<Name> (<years>)" for an ended war; an ongoing war's as-of date reads as noise in a title, so its name alone. */
-export function warTitle(war: War, locale: Locale, years: string): string {
+/** An ended war's <title>, worded by the wars namespace's `warMetaTitle`; an ongoing war's as-of date reads as noise in a title, so its name alone. */
+export function warTitle(war: War, locale: Locale, years: string, wording: TitleWording): string {
   const name = localize(war.name, locale);
-  return warSpan(war).end === null ? name : `${name}${bracket(years, locale)}`;
+  return warSpan(war).end === null ? name : datedTitle(name, years, locale, wording);
 }
 
 /**

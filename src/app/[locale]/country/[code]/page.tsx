@@ -11,10 +11,11 @@ import { isLocale, LOCALES, type Locale } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { pageLocale } from "@/i18n/page-locale";
 import { countryCodes, countryItems, itemId, openingView, overlapping, type CountryItem } from "@/lib/data/country";
+import { countryDescription, countryItemDescription, cultureDescription, warDescription } from "@/lib/data/culture-copy";
 import { loadCultures, loadHeartland, loadWars } from "@/lib/data/load";
 import { localize } from "@/lib/data/localize";
 import { countryName, isNation, UNION } from "@/lib/data/nations";
-import { openGraph, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, jsonLd, openGraph, pageAlternates } from "@/lib/seo";
 import { BackLink } from "@/components/ui/back-link";
 import { Page, PAGE_WIDTH, PageIntro, PageTitle, SectionHeading, TEXT_LINK } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ function counts(items: readonly CountryItem[]) {
   const cultures = items.filter((i) => i.kind === "culture").length;
   return { cultures, wars: items.length - cultures };
 }
+
+const nameOf = (item: CountryItem, locale: Locale) => localize(item.kind === "culture" ? item.culture.name : item.war.name, locale);
 
 /** A country has a page in a language when a civilisation's heartland or a war shown in it lists the country. */
 export function generateStaticParams({ params }: { params: { locale: string } }) {
@@ -45,12 +48,25 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/country/
   const listed = counts(items);
   const shownIn = LOCALES.filter((l) => hasPage(code, l));
   const appName = (await getTranslations({ locale, namespace: "common" }))("appName");
-  // A one-item page's description names its item rather than a generic sentence.
-  const name = items[0].kind === "culture" ? localize(items[0].culture.name, locale) : localize(items[0].war.name, locale);
+  const tWars = await getTranslations({ locale, namespace: "wars" });
+  const [only, ...others] = items;
+  // A one-item page has nothing to list, so it describes its item.
+  const description =
+    others.length > 0
+      ? countryDescription(items.map((i) => nameOf(i, locale)), locale, (names) =>
+          t("metaDescription", { country, summary: t("summary", listed), names }),
+        )
+      : countryItemDescription(
+          t("metaDescriptionOne", { kind: only.kind, country }),
+          only.kind === "culture"
+            ? cultureDescription(only.culture, locale)
+            : warDescription(only.war, locale, (start, date, named) => tWars("ongoingSince", { start, date, named: String(named) })),
+          locale,
+        );
   return {
     // Without the layout's " · <app name>" suffix: it pushed titles past what search results show.
     title: { absolute: t("title", { country, ...listed }) },
-    description: t("metaDescription", { country, ...listed, name }),
+    description,
     alternates: pageAlternates(locale, `country/${code}`, shownIn),
     // The default share image; the layout's openGraph would list every locale.
     openGraph: openGraph(locale, appName, { path: "", alt: appName }, shownIn),
@@ -64,6 +80,7 @@ export default async function CountryPage({ params }: PageProps<"/[locale]/count
   if (!hasPage(code, locale)) notFound();
   const t = await getTranslations("country");
   const tWars = await getTranslations("wars");
+  const appName = (await getTranslations("common"))("appName");
   const upper = code.toUpperCase();
   const country = countryName(upper, locale);
   const items = pageItems(code, locale);
@@ -74,6 +91,18 @@ export default async function CountryPage({ params }: PageProps<"/[locale]/count
 
   return (
     <Page as="section" width="wide">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLd(
+            breadcrumbJsonLd(locale, [
+              { name: appName, path: "" },
+              { name: tWars("title"), path: "wars" },
+              { name: country, path: `country/${code}` },
+            ]),
+          ),
+        }}
+      />
       <header className={cn("flex flex-col gap-2", PAGE_WIDTH.reading)}>
         <BackLink href="/wars">{tWars("allCountries")}</BackLink>
         <PageTitle className="flex items-center gap-2">

@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/locales";
 import { loadMessages } from "@/i18n/messages";
 import {
   contemporaryNames,
+  countryDescription,
   cultureDescription,
   cultureMetaTitle,
   cultureTitle,
@@ -12,6 +13,7 @@ import {
   warDescription,
   warTitle,
   warYears,
+  withContemporaries,
 } from "./culture-copy";
 import type { Culture, Region } from "./schema";
 import type { War } from "./war-schema";
@@ -145,6 +147,53 @@ describe("cultureDescription", () => {
   });
 });
 
+describe("withContemporaries", () => {
+  const anchor = culture("shang", "china");
+  const sameTime = (names: string) => `Same time: ${names}.`;
+  const add = (text: string, others: Culture[]) => withContemporaries(text, anchor, [anchor, ...others], "en", sameTime);
+
+  it("adds up to three names", () => {
+    const others = [culture("olmec", "mesoamerica"), culture("chavin", "south-america"), culture("minoan", "europe"), culture("kush", "africa")];
+    expect(add("Text.", others)).toMatch(/^Text\. Same time: \w+ en, \w+ en, and \w+ en\.$/);
+  });
+
+  it("drops names, then the whole sentence, rather than pass 155 characters", () => {
+    const others = [culture("aaaaa", "mesoamerica"), culture("bbbbb", "south-america")];
+    // " Same time: aaaaa en." is 21 characters.
+    expect(add("x".repeat(134), others)).toMatch(/^x{134} Same time: (aaaaa|bbbbb) en\.$/);
+    expect(add("x".repeat(135), others)).toBe("x".repeat(135));
+  });
+
+  it("leaves out a civilisation that only its fuzzy dates put at the same time", () => {
+    const later = culture("olmec", "mesoamerica", {
+      periods: [{ id: "main", earliestStart: 150, latestStart: 300, earliestEnd: 400, latestEnd: 500, sources: [src], default: true, disputed: false }],
+    });
+    expect(contemporaryNames(anchor, [anchor, later], "en")).toEqual(["olmec en"]);
+    expect(add("Text.", [later])).toBe("Text.");
+  });
+});
+
+describe("countryDescription", () => {
+  const list = (names: string) => `Listed: ${names}`;
+
+  it("lists every name when they fit", () => {
+    expect(countryDescription(["Rome", "Punic Wars"], "en", list)).toBe("Listed: Rome, Punic Wars.");
+    expect(countryDescription(["罗马", "布匿战争"], "zh", list)).toBe("Listed: 罗马、布匿战争。");
+  });
+
+  it("stops at a whole name, within 155 characters, with an ellipsis for the rest", () => {
+    const name = "x".repeat(47);
+    // "Listed: " + 3 × 47 + 2 × ", " + "…" is 154 characters.
+    expect(countryDescription([name, name, name, name], "en", list)).toBe(`Listed: ${name}, ${name}, ${name}…`);
+    expect(countryDescription([`${name}xx`, name, name, name], "en", list)).toBe(`Listed: ${name}xx, ${name}…`);
+  });
+
+  // Short zh names would otherwise fill the tag with fifteen of them.
+  it("lists five names at most", () => {
+    expect(countryDescription(["一", "二", "三", "四", "五", "六"], "zh", list)).toBe("Listed: 一、二、三、四、五…");
+  });
+});
+
 describe("contemporaryNames", () => {
   it("returns up to `count` other cultures' localized names, never the culture itself", () => {
     const anchor = culture("shang", "china");
@@ -203,9 +252,9 @@ describe("warYears", () => {
 
   it("shows one year for a war that starts and ends in the same year, in the title and description too", () => {
     const w = war({ period: { id: "p", earliestStart: 1982, latestStart: 1982, earliestEnd: 1982, latestEnd: 1982, sources: [src], default: false, disputed: false } });
-    expect(warTitle(w, "en", warYears(w, "en", ongoing))).toBe("Punic Wars (1982\u00a0CE)");
+    expect(warTitle(w, "en", warYears(w, "en", ongoing), (name, years) => `${name} (${years})`)).toBe("Punic Wars (1982\u00a0CE)");
     expect(warDescription(w, "es", noSince)).toBe("Guerras púnicas, 1982\u00a0e.\u00a0c. Roma destruyó Cartago.");
-    expect(warTitle(w, "zh", warYears(w, "zh", ongoing))).toBe("布匿战争（公元1982年）");
+    expect(warTitle(w, "zh", warYears(w, "zh", ongoing), (name, years) => `${name}（${years}）`)).toBe("布匿战争（公元1982年）");
   });
 
   it("words an ongoing war through the caller's ongoing message, with its start year and asOf date", () => {
@@ -218,9 +267,13 @@ describe("warYears", () => {
 });
 
 describe("warTitle", () => {
-  it("puts an ended war's years after its name, in full-width brackets for zh", () => {
-    expect(warTitle(war(), "en", "264–146 BCE")).toBe("Punic Wars (264–146 BCE)");
-    expect(warTitle(war(), "zh", "公元前264—前146年")).toBe("布匿战争（公元前264—前146年）");
+  const plain = (name: string, years: string) => `${name} (${years})`;
+  it("uses the caller's wording when it fits in 60 characters, else name and years, in full-width brackets for zh", () => {
+    const outcome = (name: string, years: string) => `${name} (${years}): timeline and outcome`;
+    expect(warTitle(war(), "en", "264–146 BCE", outcome)).toBe("Punic Wars (264–146 BCE): timeline and outcome");
+    const long = (name: string) => name.repeat(9);
+    expect(warTitle(war(), "en", "264–146 BCE", long)).toBe("Punic Wars (264–146 BCE)");
+    expect(warTitle(war({ name: { en: "x", es: "x", zh: "布匿战争布匿战争" } }), "zh", "公元前264—前146年", long)).toBe("布匿战争布匿战争（公元前264—前146年）");
   });
 
   // "Russo-Ukrainian war (2022–present) (2022 CE – ongoing, as of …)": the as-of date belongs in the description.
@@ -229,7 +282,7 @@ describe("warTitle", () => {
       period: undefined,
       ongoing: { earliestStart: 2022, latestStart: 2022, asOf: "2026-09-30", sources: [src], disputed: false },
     });
-    expect(warTitle(w, "en", "2022 CE – ongoing, as of 30 September 2026")).toBe("Punic Wars");
+    expect(warTitle(w, "en", "2022 CE – ongoing, as of 30 September 2026", plain)).toBe("Punic Wars");
   });
 });
 

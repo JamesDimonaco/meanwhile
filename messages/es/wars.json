@@ -1,6 +1,8 @@
 {
   "title": "Guerras",
+  "metaTitle": "Guerras de la historia por país",
   "metaDescription": "Elige un país y mira las guerras libradas en su territorio o por sus pueblos, de la más antigua a la más reciente: quién luchó en cada bando y cómo terminó cada una.",
+  "warMetaTitle": "{name} ({years}): cronología",
   "intro": "Elige un país para ver las guerras libradas en su territorio o por sus pueblos, de la más antigua a la más reciente.",
   "searchLabel": "Busca un país o una guerra",
   "searchPlaceholder": "México, azteca…",

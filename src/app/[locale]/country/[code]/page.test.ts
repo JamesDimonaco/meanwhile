@@ -36,7 +36,7 @@ describe("country pages", () => {
   it("titles the page with the country's name and keeps hreflang to the languages it exists in", async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ locale: "en", code: "ar" }), searchParams: Promise.resolve({}) });
     expect(meta.title).toEqual({ absolute: expect.stringMatching(/^title\{"country":"Argentina","cultures":0,"wars":[1-9]\d*\}$/) });
-    expect(meta.description).toMatch(/^metaDescription\{"country":"Argentina","cultures":0,"wars":[1-9]\d*,"name":"Falklands War"\}$/);
+    expect(meta.description).toMatch(/^metaDescriptionOne\{"kind":"war","country":"Argentina"\} Falklands War, 1982\u00a0CE\. ./);
     expect(Object.keys(meta.alternates?.languages ?? {})).toEqual(["en", "x-default"]);
     expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: "/en/opengraph-image/" })]);
   });
@@ -62,18 +62,19 @@ describe("the intro line", () => {
 });
 
 describe("the title and meta description", () => {
-  const text = async (locale: (typeof LOCALES)[number], key: "title" | "metaDescription", cultures: number, wars: number) =>
-    createTranslator({ locale, messages: await loadMessages(locale) })(`country.${key}`, { country: "X", cultures, wars, name: "A" });
-  // The clause promising which items overlapped, which a one-item page can't keep.
-  const sameTime = { en: "at the same time", es: "coincidieron", zh: "同时" };
+  const translator = async (locale: (typeof LOCALES)[number]) => createTranslator({ locale, messages: await loadMessages(locale) });
+  const title = async (locale: (typeof LOCALES)[number], cultures: number, wars: number) =>
+    (await translator(locale))("country.title", { country: "X", cultures, wars });
+  const one = async (locale: (typeof LOCALES)[number], kind: "culture" | "war") =>
+    (await translator(locale))("country.metaDescriptionOne", { country: "X", kind });
 
   it("names only what the page lists", async () => {
-    expect(await text("en", "title", 0, 2)).toBe("X: a timeline of wars");
-    expect(await text("en", "title", 1, 0)).toBe("X: a timeline of civilisations");
-    expect(await text("en", "title", 2, 3)).toBe("X: a timeline of civilisations and wars");
-    expect(await text("es", "title", 0, 2)).toBe("X: cronología de guerras");
-    expect(await text("es", "title", 2, 3)).toBe("X: cronología de civilizaciones y guerras");
-    expect(await text("zh", "title", 0, 2)).toBe("X的战争时间线");
+    expect(await title("en", 0, 2)).toBe("X history timeline: wars");
+    expect(await title("en", 1, 0)).toBe("X history timeline: civilisations");
+    expect(await title("en", 2, 3)).toBe("X history timeline: civilisations and wars");
+    expect(await title("es", 0, 2)).toBe("X: cronología histórica de guerras");
+    expect(await title("es", 2, 3)).toBe("X: cronología histórica de civilizaciones y guerras");
+    expect(await title("zh", 0, 2)).toBe("X的战争时间线");
   });
 
   // "Wars in United States", "Cronología de Reino Unido": some names need an article after a preposition, others don't.
@@ -84,28 +85,30 @@ describe("the title and meta description", () => {
     ["es", "Reino Unido"],
     ["es", "Estados Unidos"],
   ] as const)("in %s, opens the title with the name, so %s needs no article", async (locale, country) => {
-    const t = createTranslator({ locale, messages: await loadMessages(locale) });
+    const t = await translator(locale);
     for (const [cultures, wars] of [[0, 2], [1, 0], [2, 3]]) {
-      expect(t("country.title", { country, cultures, wars })).toMatch(new RegExp(`^${country}: `));
+      expect(t("country.title", { country, cultures, wars })).toMatch(new RegExp(`^${country}(:| history timeline:) `));
     }
   });
 
   // "越南" + "战争" reads as 越南战争, the Vietnam War's zh title, which the review gate keeps out of zh.
   it("never runs a zh country name into 战争, which would spell a war's title", async () => {
-    const title = createTranslator({ locale: "zh", messages: await loadMessages("zh") })("country.title", { country: "越南", cultures: 0, wars: 2 });
+    const title = (await translator("zh"))("country.title", { country: "越南", cultures: 0, wars: 2 });
     expect(title).not.toContain("越南战争");
   });
 
-  // A one-item page's generic sentence was 17 to 39 characters: it names its item instead.
-  it.each(LOCALES)("in %s, names the item on a one-item page", async (locale) => {
-    expect(await text(locale, "metaDescription", 1, 0)).toContain("A");
-    expect(await text(locale, "metaDescription", 0, 1)).toContain("A");
+  // Canada's only war is the Korean War: "Korean War in today's Canada" was false.
+  it("says a war was fought on the country's land or by its peoples, never just in it", async () => {
+    expect(await one("en", "war")).toBe("A war fought on the land of today's X or by its peoples:");
+    expect(await one("en", "culture")).toBe("A civilisation with its heartland in today's X:");
   });
 
-  it("words a one-item page's description around the item's name", async () => {
-    expect(await text("en", "metaDescription", 1, 0)).toBe("A in today's X, on a timeline.");
-    expect(await text("en", "metaDescription", 0, 3)).toBe(
-      "Every war in today's X on one timeline, oldest first, and which of them were happening at the same time.",
+  // Norway's two civilisations never overlapped, so a list can't promise overlaps.
+  it("describes a list by its counts and names", async () => {
+    const t = await translator("en");
+    const values = { country: "X", summary: t("country.summary", { cultures: 2, wars: 1 }), names: "A, B, C." };
+    expect(t("country.metaDescription", values)).toBe(
+      "X history on one timeline: 2 civilisations, 1 war, each with its dates. Oldest first: A, B, C.",
     );
   });
 
@@ -115,18 +118,11 @@ describe("the title and meta description", () => {
 
   it.each(LOCALES)("in %s, never mentions civilisations on a wars-only page, or wars on a civilisations-only page", async (locale) => {
     const [cultures, wars] = words[locale];
-    for (const key of ["title", "metaDescription"] as const) {
-      for (const n of [1, 2]) {
-        expect((await text(locale, key, 0, n)).toLowerCase()).not.toContain(cultures);
-        expect((await text(locale, key, n, 0)).toLowerCase()).not.toContain(wars);
-      }
+    for (const n of [1, 2]) {
+      expect((await title(locale, 0, n)).toLowerCase()).not.toContain(cultures);
+      expect((await title(locale, n, 0)).toLowerCase()).not.toContain(wars);
     }
-  });
-
-  it.each(LOCALES)("in %s, promises overlaps only when the page lists more than one item", async (locale) => {
-    expect(await text(locale, "metaDescription", 1, 0)).not.toContain(sameTime[locale]);
-    expect(await text(locale, "metaDescription", 0, 1)).not.toContain(sameTime[locale]);
-    expect(await text(locale, "metaDescription", 1, 1)).toContain(sameTime[locale]);
-    expect(await text(locale, "metaDescription", 0, 2)).toContain(sameTime[locale]);
+    expect((await one(locale, "war")).toLowerCase()).not.toContain(cultures);
+    expect((await one(locale, "culture")).toLowerCase()).not.toContain(wars);
   });
 });
