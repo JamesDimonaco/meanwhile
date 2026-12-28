@@ -1,6 +1,8 @@
 {
   "title": "Wars",
+  "metaTitle": "Wars in history by country",
   "metaDescription": "Pick a country and see the wars fought on its land or by its peoples, oldest first: who fought on each side and how each ended.",
+  "warMetaTitle": "{name} ({years}): timeline and outcome",
   "intro": "Pick a country to see the wars fought on its land or by its peoples, oldest first.",
   "searchLabel": "Search a country or a war",
   "searchPlaceholder": "Mexico, Aztec…",

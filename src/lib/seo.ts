@@ -86,6 +86,20 @@ export function jsonLd(data: Record<string, unknown>): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
+/** The BreadcrumbList block: the trail search results can show in place of the URL, from the locale home to the page itself. */
+export function breadcrumbJsonLd(locale: Locale, trail: readonly { name: string; path: SeoPath }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(({ name, path }, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name,
+      item: absoluteUrl(localePath(locale, path)),
+    })),
+  };
+}
+
 /**
  * The WebSite block: sets the site name Google shows above each result. The
  * same on "/" and every locale home, so it names the site in English and

@@ -22,7 +22,7 @@ import { localize } from "@/lib/data/localize";
 import { activeAt, meanwhileAtYear } from "@/lib/data/queries";
 import type { War } from "@/lib/data/war-schema";
 import { countriesToday, isShownIn, warSpan } from "@/lib/data/wars";
-import { openGraph, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, jsonLd, openGraph, pageAlternates } from "@/lib/seo";
 import { BackLink } from "@/components/ui/back-link";
 import { Page, PageTitle, Section, TALL_LINK, TEXT_LINK } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/war/[id]
   const years = warYears(war, locale, (start, date) => tWars.markup("ongoing", { start: () => start, date }));
   return {
     // Without the layout's " · <app name>" suffix: it pushed titles past what search results show.
-    title: { absolute: warTitle(war, locale, years) },
+    title: { absolute: warTitle(war, locale, years, (name, years) => tWars("warMetaTitle", { name, years })) },
     description: warDescription(war, locale, (start, date, named) => tWars("ongoingSince", { start, date, named: String(named) })),
     alternates: pageAlternates(locale, `war/${id}`, shownIn),
     // Names the segment's opengraph-image itself, since Next's own URL for it
@@ -102,6 +102,18 @@ export default async function WarPage({ params }: PageProps<"/[locale]/war/[id]"
 
   return (
     <Page as="article">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLd(
+            breadcrumbJsonLd(locale, [
+              { name: tCommon("appName"), path: "" },
+              { name: tCommon("nav.wars"), path: "wars" },
+              { name: localize(war.name, locale), path: `war/${id}` },
+            ]),
+          ),
+        }}
+      />
       <header className="flex flex-col gap-3">
         <BackLink href="/wars">{tCommon("nav.wars")}</BackLink>
         <PageTitle>{localize(war.name, locale)}</PageTitle>

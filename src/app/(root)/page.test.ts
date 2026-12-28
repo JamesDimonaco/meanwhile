@@ -10,4 +10,10 @@ describe("the root page", () => {
     expect(html).toContain('href="/es/"');
     expect(outside).not.toContain("<a ");
   });
+
+  it("has one heading, for no-JS visitors only", () => {
+    const html = renderToStaticMarkup(RootRedirect());
+    expect(html.match(/<h1>Who Was When<\/h1>/g)).toHaveLength(1);
+    expect(html.replace(/<noscript>[\s\S]*?<\/noscript>/g, "")).not.toContain("<h1");
+  });
 });

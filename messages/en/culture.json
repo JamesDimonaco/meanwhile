@@ -1,5 +1,6 @@
 {
-  "metaTitle": "{name} ({years}): the world at the same time",
+  "metaTitle": "{name} ({years}): timeline and world events",
+  "metaSameTime": "At the same time: {names}.",
   "keyEvents": "Key events",
   "sources": "Sources",
   "otherDefinitions": "Other date definitions",

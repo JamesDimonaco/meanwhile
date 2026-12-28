@@ -1,3 +1,4 @@
+import { ENGLISH_APP_NAME } from "@/i18n/app-name";
 import { DEFAULT_LOCALE, HTML_LANG, LOCALES, LOCALE_STORAGE_KEY } from "@/i18n/locales";
 import { pickLocale } from "@/i18n/pick-locale";
 import { jsonLd, websiteJsonLd } from "@/lib/seo";
@@ -16,6 +17,7 @@ export default function RootRedirect() {
       {/* No-JS visitors only: the script redirects, but the page still paints while /<locale>/ loads. Crawlers find the
           languages through the hreflang alternates in the head. */}
       <noscript>
+        <h1>{ENGLISH_APP_NAME}</h1>
         <ul>
           {LOCALES.map((l) => (
             <li key={l}>

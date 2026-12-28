@@ -1,5 +1,6 @@
 {
-  "metaTitle": "{name}（{years}）同时期的世界",
+  "metaTitle": "{name}（{years}）：时间线与同时期的世界",
+  "metaSameTime": "同时期：{names}。",
   "keyEvents": "重要事件",
   "sources": "资料来源",
   "otherDefinitions": "其他年代界定",

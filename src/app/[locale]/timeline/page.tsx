@@ -10,14 +10,13 @@ import { PageTitle } from "@/components/ui/page";
 export async function generateMetadata({ params }: PageProps<"/[locale]/timeline">): Promise<Metadata> {
   const locale = await pageLocale(params);
   const t = await getTranslations({ locale, namespace: "timeline" });
-  const title = t("title");
   const description = t("metaDescription");
   const appName = (await getTranslations({ locale, namespace: "common" }))("appName");
   return {
-    title,
+    title: t("metaTitle"),
     description,
     alternates: pageAlternates(locale, "timeline"),
-    openGraph: openGraph(locale, appName, { path: "timeline", alt: title }),
+    openGraph: openGraph(locale, appName, { path: "timeline", alt: t("title") }),
   };
 }
 

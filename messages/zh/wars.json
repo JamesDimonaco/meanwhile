@@ -1,6 +1,8 @@
 {
   "title": "战争",
+  "metaTitle": "各国历史上的战争",
   "metaDescription": "选择一个国家，按时间顺序查看在其土地上或由其人民进行的战争：各方是谁，每场战争如何结束。",
+  "warMetaTitle": "{name}（{years}）：时间线与结果",
   "intro": "选择一个国家，按时间顺序查看在其土地上或由其人民进行的战争。",
   "searchLabel": "搜索国家或战争",
   "searchPlaceholder": "墨西哥、阿兹特克……",
